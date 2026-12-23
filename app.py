@@ -1,4 +1,4 @@
-%%writefile app.py
+
 # Quantum Random Number Generator - Research Dashboard
 # ====================================================
 # Quantum measurement-based randomness analysis using the Qiskit Aer simulator.
