@@ -2,13 +2,6 @@
 # Quantum Random Number Generator - Research Dashboard
 # ====================================================
 # Quantum measurement-based randomness analysis using the Qiskit Aer simulator.
-#
-# Pipeline:
-#     1 qubit -> Hadamard gate -> measurement -> n shots -> bit string
-#     -> 8-bit groups -> decimal numbers (0-255)
-#     -> Shannon entropy, chi-square test, Wald-Wolfowitz runs test
-#
-# Run locally: streamlit run app.py
 
 import time
 import numpy as np
@@ -290,4 +283,106 @@ LOGO = (
 
 online = simulator_available()
 status_html = (
-    '<span class="pill"><span class=
+    '<span class="pill"><span class="dot"></span>Qiskit Aer simulator online</span>'
+    if online
+    else '<span class="pill"><span class="dot off"></span>Simulator offline</span>'
+)
+
+st.markdown(
+    f"""<div class="hero">
+<div class="hero-l">{LOGO}<div>
+<h1 class="hero-title">QUANTUM RANDOM NUMBER GENERATOR</h1>
+<div class="hero-sub">Quantum Measurement-Based Randomness Analysis</div>
+<p class="hero-desc">A single qubit is put into superposition with a Hadamard gate and measured thousands of times. 
+All outcomes are tested against strict statistical standards.</p>
+</div></div>
+<div>{status_html}</div>
+</div>""",
+    unsafe_allow_html=True,
+)
+
+section("Generate", "Choose how many bits to measure, then run the circuit.")
+
+if "result" not in st.session_state:
+    st.session_state["result"] = None
+
+with st.container(border=True):
+    left, right = st.columns([1, 1.35], gap="large")
+    with left:
+        num_bits = st.selectbox("Number of random bits", [1000, 2000, 5000, 10000], index=0)
+        generate = st.button("Generate Random Numbers", type="primary", disabled=not online)
+    with right:
+        slot = st.container()
+
+if generate:
+    with st.status("Running quantum circuit...", expanded=True) as status:
+        try:
+            result = run_analysis(num_bits)
+            st.session_state["result"] = result
+            status.update(label="Generation complete", state="complete", expanded=False)
+        except Exception as exc:
+            st.session_state["result"] = None
+            status.update(label="Generation failed", state="error", expanded=True)
+            st.error(f"The simulation could not be completed: {exc}")
+
+res = st.session_state["result"]
+
+with slot:
+    if res is None:
+        st.markdown(
+            '<div class="empty">No data yet. Select <b>Generate Random Numbers</b> to run the circuit and open the analysis.</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            '<div class="qgrid">'
+            + metric_card("Total generated bits", f"{len(res['bits']):,}", f"Simulated in {res['elapsed']:.2f} s", "cyan")
+            + metric_card("Total decimal numbers", f"{len(res['numbers']):,}", "8 bits per number", "violet")
+            + metric_card("Status", "Completed", "Results ready", "ok")
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+
+if res is not None:
+    bits, numbers = res["bits"], res["numbers"]
+    entropy, zeros, ones = res["entropy"], res["zeros"], res["ones"]
+    chi_stat, chi_p = res["chi_stat"], res["chi_p"]
+    runs, expected, z, runs_p = res["runs"], res["expected"], res["z"], res["runs_p"]
+
+    e_tone, e_badge, e_text = entropy_view(entropy)
+    c_tone, c_badge, c_text = pvalue_view(chi_p, "Passed", "Failed", "No significant imbalance detected.", "Potential imbalance detected.")
+    r_tone, r_badge, r_text = pvalue_view(runs_p, "Passed", "Failed", "No pattern abnormalities detected.", "Pattern abnormalities detected.")
+
+    section("Statistics Overview", "Headline results for the latest run.")
+    st.markdown(
+        '<div class="qgrid">'
+        + metric_card("Shannon entropy", fmt(entropy), "Ideal value: 1.00000", e_tone)
+        + metric_card("Chi-square p-value", fmt(chi_p), "Pass threshold: p > 0.05", c_tone)
+        + metric_card("Runs test p-value", fmt(runs_p), "Pass threshold: p > 0.05", r_tone)
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+
+    section("Visualisation", "Statistical visualization of the outputs.")
+    with st.container(border=True):
+        fig = go.Figure(go.Bar(
+            x=["0", "1"], y=[zeros, ones], marker_color=[CYAN, PURPLE],
+            text=[f"{zeros:,}", f"{ones:,}"], textposition="outside", textfont=dict(color=INK),
+        ))
+        style_fig(fig, "Quantum Bit Distribution", "Measured Bit Value", "Frequency")
+        show_plot(fig)
+
+    section("Generated Data", "The generated integers from the bitstream.")
+    table = pd.DataFrame({
+        "Index": np.arange(1, len(numbers) + 1),
+        "Decimal": numbers,
+        "Binary (8-bit)": [format(n, "08b") for n in numbers],
+    })
+    show_df(table.head(50))
+
+    st.download_button(
+        "Download CSV",
+        pd.DataFrame({"Random Number": numbers}).to_csv(index=False),
+        file_name="quantum_random_numbers.csv",
+        mime="text/csv",
+    )
