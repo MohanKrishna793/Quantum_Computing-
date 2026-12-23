@@ -132,7 +132,7 @@ h1,h2,h3,h4,.qh,.qm-v { font-family:'Sora','Manrope',sans-serif; }
 .stButton > button[kind="primary"]:hover{ transform:translateY(-1px); box-shadow:0 12px 34px rgba(59,130,246,.5); }
 .stDownloadButton > button{ background:rgba(14,22,44,.8); color:var(--ink); }
 .stDownloadButton > button:hover{ border-color:var(--cyan); color:var(--cyan); }
-[data-testid="stSelectbox"] label p, [data-testid="stExpander"] summary p{ color:var(--muted); font-weight:600; }
+[data-testid="stNumberInput"] label p, [data-testid="stExpander"] summary p{ color:var(--muted); font-weight:600; }
 [data-testid="stExpander"]{ border:1px solid var(--edge); border-radius:14px; background:var(--panel); }
 
 .foot{ margin-top:3rem; padding:1.2rem 0 .4rem; text-align:center; color:var(--muted); font-size:.85rem; border-top:1px solid var(--edge); }
@@ -308,7 +308,10 @@ if "result" not in st.session_state:
 with st.container(border=True):
     left, right = st.columns([1, 1.35], gap="large")
     with left:
-        num_bits = st.selectbox("Number of random bits", [1000, 2000, 5000, 10000], index=0)
+        num_bits = st.number_input(
+            "Number of random bits", min_value=8, max_value=1_000_000, value=1000, step=1,
+            help="Enter any whole number from 8 to 1,000,000. Every 8 bits make one decimal number.",
+        )
         generate = st.button("Generate Random Numbers", type="primary", disabled=not online)
     with right:
         slot = st.container()
